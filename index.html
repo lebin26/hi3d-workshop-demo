@@ -402,8 +402,8 @@
         loaderEl.classList.add('done');
       },
       (xhr) => {
-        if (xhr.lengthComputable) {
-          const pct = Math.round((xhr.loaded / xhr.total) * 100);
+        if (xhr.lengthComputable && xhr.total > 0) {
+          const pct = Math.min(100, Math.round((xhr.loaded / xhr.total) * 100));
           progressFill.style.width = `${pct}%`;
           loaderText.textContent = `Loading 3D model... ${pct}%`;
         } else {
