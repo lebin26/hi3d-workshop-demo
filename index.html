@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hachiware with Ship — 3D 模型预览</title>
+  <style>
+    :root {
+      --bg-1: #0b0f19;
+      --bg-2: #161e2e;
+      --panel: rgba(17, 24, 39, 0.72);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, var(--bg-2) 0%, var(--bg-1) 75%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 3D Canvas & Preview Image Layers */
+    .stage-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transition: opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1), transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    #canvas-container {
+      z-index: 1;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #canvas-container.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.985);
+    }
+
+    #preview-container {
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.015);
+      background: radial-gradient(circle at 50% 45%, rgba(30, 41, 59, 0.55) 0%, rgba(11, 15, 25, 0.92) 80%);
+    }
+
+    #preview-container.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    #preview-image {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border);
+    }
+
+    /* Top Header */
+    .hud-top {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      right: 20px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 12px;
+    }
+
+    .brand {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Bottom Controls */
+    .hud-bottom {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+      max-width: calc(100vw - 32px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .segmented {
+      display: flex;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn.active {
+      background: var(--accent);
+      color: #06121e;
+      font-weight: 600;
+      box-shadow: 0 2px 12px var(--accent-glow);
+    }
+
+    .btn-toggle.on {
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+    }
+
+    /* Loading Overlay */
+    #loader {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(11, 15, 25, 0.82);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.35s ease;
+      gap: 14px;
+    }
+
+    #loader.done {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .progress-track {
+      width: 240px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      border-radius: 999px;
+      transition: width 0.15s ease;
+    }
+
+    .loader-text {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .hint {
+      position: absolute;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(17, 24, 39, 0.55);
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 640px) {
+      .brand-sub, .hint { display: none; }
+      .btn { padding: 7px 12px; font-size: 12px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <!-- 3D Viewport -->
+    <div id="canvas-container" class="stage-layer"></div>
+
+    <!-- Preview Image Viewport -->
+    <div id="preview-container" class="stage-layer">
+      <img id="preview-image" src="./Screenshot%202026-12-05%20141711.png" alt="模型预览图" />
+    </div>
+
+    <!-- Top Info -->
+    <div class="hud-top">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="brand-title">Hachiware with Ship</div>
+          <div class="brand-sub">Web 3D 交互预览</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hint -->
+    <div class="hint" id="hint-text">移动鼠标控制模型 · 拖拽旋转 · 滚轮缩放 · 空格键快速切换</div>
+
+    <!-- Bottom Controls -->
+    <div class="hud-bottom">
+      <div class="segmented" role="tablist" aria-label="视图切换">
+        <button id="btn-3d" class="btn active" type="button">3D 模型</button>
+        <button id="btn-img" class="btn" type="button">预览图</button>
+      </div>
+      <div class="divider"></div>
+      <button id="btn-follow" class="btn btn-toggle on" type="button" title="根据鼠标位置控制模型移动">鼠标跟随: 开</button>
+      <button id="btn-reset" class="btn" type="button" title="重置视角">重置视角</button>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loader">
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+      <div id="loader-text" class="loader-text">正在加载 3D 模型... 0%</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    const container = document.getElementById('canvas-container');
+    const previewContainer = document.getElementById('preview-container');
+    const btn3d = document.getElementById('btn-3d');
+    const btnImg = document.getElementById('btn-img');
+    const btnFollow = document.getElementById('btn-follow');
+    const btnReset = document.getElementById('btn-reset');
+    const loaderEl = document.getElementById('loader');
+    const progressFill = document.getElementById('progress-fill');
+    const loaderText = document.getElementById('loader-text');
+    const hintText = document.getElementById('hint-text');
+
+    let viewMode = '3d'; // '3d' | 'image'
+    let mouseFollow = true;
+    const pointer = { x: 0, y: 0 }; // normalized [-1, 1]
+
+    // Scene setup
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 500);
+    camera.position.set(0, 1.2, 4.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    // Environment & Lighting
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+    dirLight.position.set(5, 8, 6);
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.8);
+    rimLight.position.set(-5, 3, -5);
+    scene.add(rimLight);
+
+    // Controls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 1.2;
+    controls.maxDistance = 20;
+
+    // Pivot group for mouse-position movement
+    const modelPivot = new THREE.Group();
+    scene.add(modelPivot);
+
+    let defaultCameraPos = new THREE.Vector3(0, 1.2, 4.2);
+    let defaultTarget = new THREE.Vector3(0, 0, 0);
+
+    // Load GLB
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/draco/');
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    gltfLoader.load(
+      './Hachiware%20with%20Ship.glb',
+      (gltf) => {
+        const model = gltf.scene;
+
+        // Center and normalize scale
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 2.4 / maxDim;
+        model.scale.setScalar(scale);
+
+        model.position.sub(center.multiplyScalar(scale));
+        modelPivot.add(model);
+
+        defaultCameraPos.set(0, 0.6, 4.0);
+        defaultTarget.set(0, 0, 0);
+        camera.position.copy(defaultCameraPos);
+        controls.target.copy(defaultTarget);
+        controls.update();
+
+        loaderEl.classList.add('done');
+      },
+      (xhr) => {
+        if (xhr.lengthComputable) {
+          const pct = Math.round((xhr.loaded / xhr.total) * 100);
+          progressFill.style.width = `${pct}%`;
+          loaderText.textContent = `正在加载 3D 模型... ${pct}%`;
+        } else {
+          const mb = (xhr.loaded / (1024 * 1024)).toFixed(1);
+          loaderText.textContent = `正在加载 3D 模型... ${mb} MB`;
+        }
+      },
+      (err) => {
+        console.error('GLB load error:', err);
+        loaderText.textContent = '模型加载失败，请检查文件路径或使用本地/线上 HTTP 服务打开';
+      }
+    );
+
+    // Mouse position tracking
+    window.addEventListener('pointermove', (e) => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+
+    // View switching
+    function setViewMode(mode) {
+      viewMode = mode;
+      const is3D = mode === '3d';
+      container.classList.toggle('hidden', !is3D);
+      previewContainer.classList.toggle('active', !is3D);
+      btn3d.classList.toggle('active', is3D);
+      btnImg.classList.toggle('active', !is3D);
+      hintText.textContent = is3D
+        ? '移动鼠标控制模型 · 拖拽旋转 · 滚轮缩放 · 空格键快速切换'
+        : '当前为预览图模式 · 按空格键或点击按钮切回 3D 模型';
+    }
+
+    btn3d.addEventListener('click', () => setViewMode('3d'));
+    btnImg.addEventListener('click', () => setViewMode('image'));
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && e.target === document.body) {
+        e.preventDefault();
+        setViewMode(viewMode === '3d' ? 'image' : '3d');
+      }
+    });
+
+    // Mouse follow toggle
+    btnFollow.addEventListener('click', () => {
+      mouseFollow = !mouseFollow;
+      btnFollow.classList.toggle('on', mouseFollow);
+      btnFollow.textContent = `鼠标跟随: ${mouseFollow ? '开' : '关'}`;
+    });
+
+    // Reset view
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(defaultCameraPos);
+      controls.target.copy(defaultTarget);
+      controls.update();
+      modelPivot.position.set(0, 0, 0);
+      modelPivot.rotation.set(0, 0, 0);
+    });
+
+    // Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Render loop
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (viewMode === '3d') {
+        if (mouseFollow) {
+          const targetRotY = pointer.x * 0.45;
+          const targetRotX = -pointer.y * 0.25;
+          const targetPosX = pointer.x * 0.35;
+          const targetPosY = pointer.y * 0.2;
+
+          modelPivot.rotation.y += (targetRotY - modelPivot.rotation.y) * 0.08;
+          modelPivot.rotation.x += (targetRotX - modelPivot.rotation.x) * 0.08;
+          modelPivot.position.x += (targetPosX - modelPivot.position.x) * 0.08;
+          modelPivot.position.y += (targetPosY - modelPivot.position.y) * 0.08;
+        } else {
+          modelPivot.rotation.y += (0 - modelPivot.rotation.y) * 0.08;
+          modelPivot.rotation.x += (0 - modelPivot.rotation.x) * 0.08;
+          modelPivot.position.x += (0 - modelPivot.position.x) * 0.08;
+          modelPivot.position.y += (0 - modelPivot.position.y) * 0.08;
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+    }
+
+    animate();
+  </script>
+</body>
+</html>
