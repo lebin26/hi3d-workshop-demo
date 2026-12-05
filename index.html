@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hachiware with Ship — 3D 模型预览</title>
+  <title>Hachiware with Ship - Hi3d Workshop Demo</title>
   <style>
     :root {
       --bg-1: #0b0f19;
@@ -281,32 +281,21 @@
 
     <!-- Preview Image Viewport -->
     <div id="preview-container" class="stage-layer">
-      <img id="preview-image" src="./Screenshot%202026-12-05%20141711.png" alt="模型预览图" />
-    </div>
-
-    <!-- Top Info -->
-    <div class="hud-top">
-      <div class="brand">
-        <span class="brand-dot"></span>
-        <div>
-          <div class="brand-title">Hachiware with Ship</div>
-          <div class="brand-sub">Web 3D 交互预览</div>
-        </div>
-      </div>
+      <img id="preview-image" src="./Hachiware with Ship.png" alt="Model Preview" />
     </div>
 
     <!-- Hint -->
-    <div class="hint" id="hint-text">移动鼠标控制模型 · 拖拽旋转 · 滚轮缩放 · 空格键快速切换</div>
+    <div class="hint" id="hint-text">Move mouse to steer · Drag to orbit · Scroll to zoom · Space to switch</div>
 
     <!-- Bottom Controls -->
     <div class="hud-bottom">
-      <div class="segmented" role="tablist" aria-label="视图切换">
-        <button id="btn-3d" class="btn active" type="button">3D 模型</button>
-        <button id="btn-img" class="btn" type="button">预览图</button>
+      <div class="segmented" role="tablist" aria-label="View Switcher">
+        <button id="btn-3d" class="btn active" type="button">3D Model</button>
+        <button id="btn-img" class="btn" type="button">Preview</button>
       </div>
       <div class="divider"></div>
-      <button id="btn-follow" class="btn btn-toggle on" type="button" title="根据鼠标位置控制模型移动">鼠标跟随: 开</button>
-      <button id="btn-reset" class="btn" type="button" title="重置视角">重置视角</button>
+      <button id="btn-follow" class="btn btn-toggle on" type="button" title="Control model movement with mouse position">Mouse Follow: ON</button>
+      <button id="btn-reset" class="btn" type="button" title="Reset camera and model">Reset View</button>
     </div>
 
     <!-- Loading Overlay -->
@@ -314,7 +303,7 @@
       <div class="progress-track">
         <div id="progress-fill" class="progress-fill"></div>
       </div>
-      <div id="loader-text" class="loader-text">正在加载 3D 模型... 0%</div>
+      <div id="loader-text" class="loader-text">Loading 3D model... 0%</div>
     </div>
   </div>
 
@@ -416,15 +405,15 @@
         if (xhr.lengthComputable) {
           const pct = Math.round((xhr.loaded / xhr.total) * 100);
           progressFill.style.width = `${pct}%`;
-          loaderText.textContent = `正在加载 3D 模型... ${pct}%`;
+          loaderText.textContent = `Loading 3D model... ${pct}%`;
         } else {
           const mb = (xhr.loaded / (1024 * 1024)).toFixed(1);
-          loaderText.textContent = `正在加载 3D 模型... ${mb} MB`;
+          loaderText.textContent = `Loading 3D model... ${mb} MB`;
         }
       },
       (err) => {
         console.error('GLB load error:', err);
-        loaderText.textContent = '模型加载失败，请检查文件路径或使用本地/线上 HTTP 服务打开';
+        loaderText.textContent = 'Failed to load model. Please serve via an HTTP server.';
       }
     );
 
@@ -443,8 +432,8 @@
       btn3d.classList.toggle('active', is3D);
       btnImg.classList.toggle('active', !is3D);
       hintText.textContent = is3D
-        ? '移动鼠标控制模型 · 拖拽旋转 · 滚轮缩放 · 空格键快速切换'
-        : '当前为预览图模式 · 按空格键或点击按钮切回 3D 模型';
+        ? 'Move mouse to steer · Drag to orbit · Scroll to zoom · Space to switch'
+        : 'Preview mode · Press Space or click button to switch back to 3D';
     }
 
     btn3d.addEventListener('click', () => setViewMode('3d'));
@@ -461,7 +450,7 @@
     btnFollow.addEventListener('click', () => {
       mouseFollow = !mouseFollow;
       btnFollow.classList.toggle('on', mouseFollow);
-      btnFollow.textContent = `鼠标跟随: ${mouseFollow ? '开' : '关'}`;
+      btnFollow.textContent = `Mouse Follow: ${mouseFollow ? 'ON' : 'OFF'}`;
     });
 
     // Reset view
